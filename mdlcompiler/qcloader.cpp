@@ -1619,9 +1619,9 @@ bool CmdModelGroupPreset(Ctx& c, const Token& cmd) {
 // (may be a different file than the mesh - borrows another character's rig).
 // Neither builds skeleton or geometry; an imported entry with no matching bone
 // is dropped like a hand-written one, EXCEPT a hitbox, which is still a hard
-// $hitboxset error. Empty import list = import everything. First definition
-// wins on duplicates, except hitbox sets: any set already declared makes the
-// whole imported list a no-op (model-global, all-or-nothing).
+// $hitboxset error. An empty import list imports everything. First definition
+// wins on duplicates. An existing hitbox set can gain DMX hitboxes on bones
+// it does not already cover.
 // ---------------------------------------------------------------------------
 
 // Comma-join the categories a $datamodel* actually imports, for the load print.
@@ -3009,7 +3009,7 @@ int ApplyAnimOption(Ctx& c, const Token& t, cm::CompileInput::InAnim& a) {
             return -1;
         return 1;
     }
-    if (_stricmp(o.c_str(), "frame") == 0) {
+    if (_stricmp(o.c_str(), "frame") == 0 || _stricmp(o.c_str(), "frames") == 0) {
         if (!c.WantInt("a start frame", t, a.startframe) ||
             !c.WantInt("an end frame", t, a.endframe))
             return -1;

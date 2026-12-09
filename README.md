@@ -42,6 +42,7 @@ StudioMDL++ 新增日志的补齐情况与保留边界见[修补记录](tests/re
 - 先在隔离目录输出并在目标游戏验证，再整套替换匹配的 MDL/VVD/VTX/PHY/ANI。不要混用旧伴随文件；中断后保留 `.npmdl-*` 恢复文件，按诊断处理。
 - 反编译器、AG2 及 VMD/L4D 支持持久恢复和同目标并发保护；中断后保留诊断指出的日志、暂存文件及备份，重跑同一任务恢复。外部修改冲突须先检查；各工具的文件位置见 [安装指南](INSTALL.md)。
 - 最终骨预算、每顶点权重和其他格式/引擎限制仍有效。CSGO/MCV 扩展 VTX 依赖正确 AppID，FE 布料限 CSGO；SubD 建议使用默认离线烘焙，已测 CSGO legacy 原生 SubD 路径会崩溃。
+- GMod 的原版 Faceposer 和 `Entity:SetFlexWeight` 只能驱动索引 `0–95` 的表情控制器。MDL 可以包含更多控制器。[兼容说明](COMPATIBILITY.md#gmod-flex-controllers)
 
 ## 主要功能
 

@@ -4,6 +4,7 @@
 
 #include "dmxrig.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -435,10 +436,9 @@ void WalkAttachments(const dmx::Element* dag, float scale, cm::CompileInput& in,
 }
 
 // root."hitboxSetList" -> DmeHitboxSetList."hitboxSetList" -> DmeHitboxSet
-// ("hitboxList" of DmeHitbox). Reference LoadDmxHitboxes: hitboxes are
-// model-global and first-to-populate wins, so an existing $hitboxset makes the
-// whole DMX list a no-op. An EMPTY set is skipped - a stray "default" set would
-// suppress the compile stage's auto-generation.
+// ("hitboxList" of DmeHitbox). A new set is imported whole. An existing set
+// keeps its hitboxes and gains DMX hitboxes for bones it does not already cover.
+// An empty set is skipped so it does not suppress automatic hitbox generation.
 void AddHitboxes(const dmx::Element* root, cm::CompileInput& in) {
     const dmx::Element* list = root->GetElement("hitboxSetList");
     if (!list)
@@ -446,35 +446,46 @@ void AddHitboxes(const dmx::Element* root, cm::CompileInput& in) {
     const std::vector<dmx::ElementPtr>* sets = list->GetElementArray("hitboxSetList");
     if (!sets || sets->empty())
         return;
-    if (!in.hitboxsets.empty()) {
-        std::fprintf(stderr, "warning: DMX hitboxSetList ignored - hitbox sets are already "
-                             "defined ($hitboxset or an earlier $datamodeljoints)\n");
-        return;
-    }
-
     for (const dmx::Element* set : *sets) {
         if (!set) continue;
         const std::vector<dmx::ElementPtr>* boxes = set->GetElementArray("hitboxList");
         if (!boxes || boxes->empty())
             continue;
-        if (in.hitboxsets.size() >= static_cast<size_t>(lim::kMaxHitboxSets)) {
+        const auto existing = std::find_if(in.hitboxsets.begin(), in.hitboxsets.end(),
+            [&](const cm::HitboxSet& hitboxSet) {
+                return _stricmp(hitboxSet.name.c_str(), set->name.c_str()) == 0;
+            });
+        const bool appendSet = existing == in.hitboxsets.end();
+        if (appendSet && in.hitboxsets.size() >= static_cast<size_t>(lim::kMaxHitboxSets)) {
             std::fprintf(stderr, "warning: too many hitbox sets, ignoring \"%s\"\n",
                          set->name.c_str());
-            break;
+            continue;
         }
 
-        cm::HitboxSet hs;
-        hs.name = set->name;
+        cm::HitboxSet fresh;
+        cm::HitboxSet& hs = appendSet ? fresh : *existing;
+        if (appendSet)
+            hs.name = set->name;
+        // Preserve all boxes on a new bone in this import, even when the DMX has several.
+        const auto existingCount = hs.hitboxes.size();
+        size_t conflicts = 0;
         for (const dmx::Element* box : *boxes) {
             if (!box) continue;
+            cm::HitBox hb;
+            if (const std::string* bone = box->GetString("boneName"))
+                hb.bonename = *bone;
+            if (std::any_of(hs.hitboxes.begin(), hs.hitboxes.begin() + existingCount,
+                    [&](const cm::HitBox& other) {
+                        return _stricmp(other.bonename.c_str(), hb.bonename.c_str()) == 0;
+                    })) {
+                ++conflicts;
+                continue;
+            }
             if (hs.hitboxes.size() >= static_cast<size_t>(lim::kMaxHitboxesPerSet)) {
                 std::fprintf(stderr, "warning: too many hitboxes for hitbox set \"%s\", max %d\n",
                              hs.name.c_str(), lim::kMaxHitboxesPerSet);
                 break;
             }
-            cm::HitBox hb;
-            if (const std::string* bone = box->GetString("boneName"))
-                hb.bonename = *bone;
             hb.group = box->GetInt("groupId", 0);
             // scaled like Cmd_Hitbox's scale_vertex, so DMX hitboxes respect $scale
             const dmx::Vector3 lo = box->GetVector3("minBounds");
@@ -488,7 +499,11 @@ void AddHitboxes(const dmx::Element* root, cm::CompileInput& in) {
             // reference leaves these unnamed, like an $hbox with no `name`
             hs.hitboxes.push_back(std::move(hb));
         }
-        in.hitboxsets.push_back(std::move(hs));
+        if (conflicts)
+            std::fprintf(stderr, "warning: %zu hitbox(es) in imported set \"%s\" skipped because their bones already have hitboxes\n",
+                         conflicts, hs.name.c_str());
+        if (appendSet && !fresh.hitboxes.empty())
+            in.hitboxsets.push_back(std::move(fresh));
     }
 }
 

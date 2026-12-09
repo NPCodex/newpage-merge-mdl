@@ -1778,11 +1778,8 @@ void CalcTriangleTangentSpace(const pm::Vector3& p0, const pm::Vector3& p1, cons
 void CalcModelTangentSpaces(Source& src, bool smoothSeams) {
     for (int meshID = 0; meshID < src.nummeshes; meshID++) {
         SrcMesh* pMesh = &src.mesh[src.meshindex[meshID]];
-        // vert -> face lists, CSR (counts, prefix sum, fill) rather than a
-        // vector per vertex: same ascending-faceID order, one allocation.
-        // REFERENCE QUIRK (parity): s_face_t.d is 0 for triangles (calloc),
-        // but the quad check is `d != 0xFFFFFFFF` - so EVERY triangle face is
-        // also appended to vertex 0's map, skewing its tangent.
+        // Vertex-to-face lists (counts, prefix sum, fill) preserve face order.
+        // Each vertex receives only faces that actually contain it.
         std::vector<int> mapStart(static_cast<size_t>(pMesh->numvertices) + 1, 0);
         std::vector<int> mapFaces;
         {
@@ -1791,7 +1788,6 @@ void CalcModelTangentSpaces(Source& src, bool smoothSeams) {
                 mapStart[pFace->a + 1]++;
                 mapStart[pFace->b + 1]++;
                 mapStart[pFace->c + 1]++;
-                mapStart[1]++;
             }
             for (int i = 0; i < pMesh->numvertices; i++)
                 mapStart[i + 1] += mapStart[i];
@@ -1802,7 +1798,6 @@ void CalcModelTangentSpaces(Source& src, bool smoothSeams) {
                 mapFaces[cursor[pFace->a]++] = faceID;
                 mapFaces[cursor[pFace->b]++] = faceID;
                 mapFaces[cursor[pFace->c]++] = faceID;
-                mapFaces[cursor[0]++] = faceID;
             }
         }
 

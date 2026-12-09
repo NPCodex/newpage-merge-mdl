@@ -21,9 +21,9 @@ namespace pulse::loader {
 // Append requested markup to `in`. `jigglebones`/`proceduralbones`/`attachments`
 // walk the skeleton dag tree (DmeJiggleBone, DmeQuatInterpBone+DmeAimAtBone,
 // DmeAttachment); `hitboxes` reads the root's hitboxSetList. First definition
-// of a name wins, so an earlier $jigglebone beats the DMX; any hitbox set
-// already declared makes the DMX list a no-op (all-or-nothing). Imported
-// attachments are tagged kAttachIsFromSource and must stay ordered after
+// of a name wins. An existing hitbox set only gains hitboxes for bones it
+// does not already cover. Imported attachments are tagged kAttachIsFromSource
+// and must stay ordered after
 // scripted ones (reference ReorderSourceAttachmentsLast).
 bool LoadDmxJoints(const pulse::dmx::Datamodel& dm, compile::CompileInput& in,
                    bool jigglebones, bool proceduralbones, bool hitboxes,

@@ -37,6 +37,9 @@ offline SubD and DMX rig baking have specific authoring requirements. Run
 
 ## Read before compiling
 
+- Stock Garry’s Mod Faceposer and `Entity:SetFlexWeight` can drive flex controller
+  indices `0–95`. The MDL can contain additional controllers.
+  See [GMod flex controllers](COMPATIBILITY.md#gmod-flex-controllers).
 - **Always pass `-game` with the target game's directory containing its correct
   `gameinfo.txt`.** Pass the directory, not that file, the Steam root or `bin`.
   AppID and search paths select target behavior and resources. CSGO legacy and

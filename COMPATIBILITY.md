@@ -15,6 +15,24 @@ References:
 - https://discord.com/channels/1448719578589827144/1448781234980388864
   (not read directly; the user supplied its changelog)
 
+## GMod flex controllers
+
+NewPageMergeMDL can write more than 96 flex controllers to the MDL. Stock Garry’s
+Mod Faceposer applies at most 96 controls. `Entity:GetFlexNum` can still report
+the full count, while `Entity:SetFlexWeight` accepts indices `0–95`. Several
+morph targets or corrective rules can share one controller when they do not
+need independent sliders. Other games have their own runtime limits.
+[Facepunch API](https://wiki.facepunch.com/gmod/Entity:SetFlexWeight) ·
+[Faceposer source](https://github.com/Facepunch/garrysmod/blob/master/garrysmod/gamemodes/sandbox/entities/weapons/gmod_tool/stools/faceposer.lua#L62-L70)
+
+## PulseModel v1.17.5-r1 fixes
+
+NewPageMergeMDL v1.3.3 ports the release fixes for DMX/SMD first-vertex tangents,
+`$datamodeljoints` hitbox set merging, the `frames` animation range alias and
+AG2 translation deltas below `0.001`. The maintained overlay is based on
+`0396e3d`; this update applies those fixes directly to that source.
+[Upstream release](https://github.com/ToppiOfficial/PulseModel/releases/tag/v1.17.5-r1)
+
 ## StudioMDL++ October 26, 2026 update
 
 The later user-supplied screenshot was [audited against v1.3.1](tests/reports/2026-10-30-studiomdlpp-screenshot-audit.md).

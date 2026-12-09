@@ -501,7 +501,15 @@ std::vector<Bone> TargetPose(const std::vector<Bone>& skeleton, const std::vecto
             warnings.push_back("bone axes differ on " + bone.name + ": its offset from " +
                                stock[bone.parent].name + " points " + std::to_string(static_cast<int>(angle)) +
                                " degrees from stock, so the clip may place it off");
-        target[i].position = mine.position;
+        // Near the clip compiler's rounding tolerance, export noise can
+        // round differently between frames and leave the track non-static.
+        // Keep translation deltas below 0.001 on each axis at stock.
+        const auto snapToStock = [](float authored, float stockValue) {
+            return std::abs(authored - stockValue) < 0.001f ? stockValue : authored;
+        };
+        target[i].position = {snapToStock(mine.position.x, bone.position.x),
+                              snapToStock(mine.position.y, bone.position.y),
+                              snapToStock(mine.position.z, bone.position.z)};
     }
     return target;
 }

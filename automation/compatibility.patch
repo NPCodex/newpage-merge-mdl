@@ -1,5 +1,5 @@
 diff --git a/CMakeLists.txt b/CMakeLists.txt
-index 1f5c9a1..4f53a04 100644
+index 1f5c9a1..9017f9e 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
 @@ -1,12 +1,71 @@
@@ -11,7 +11,7 @@ index 1f5c9a1..4f53a04 100644
 +# Distributed tools share the NewPageMergeMDL project version.
 +# Upstream TOOL_VERSION declarations remain as merge context only.
 +# C is enabled only for vendored dependencies; toolkit code is C++.
-+project(NewPageMergeMDL VERSION 1.3.2 LANGUAGES CXX C)
++project(NewPageMergeMDL VERSION 1.3.3 LANGUAGES CXX C)
  
 -# LTO (-DCMAKE_INTERPROCEDURAL_OPTIMIZATION=ON) measured ~6% faster compiles
 -# with byte-identical output, but made an incremental build 4x slower. Left off;
@@ -1122177,7 +1122177,7 @@ index 0000000..94afbef
 +    }
 +};
 diff --git a/mdlcompiler/dmxloader.cpp b/mdlcompiler/dmxloader.cpp
-index d37f563..4037d9b 100644
+index d37f563..dd1a12b 100644
 --- a/mdlcompiler/dmxloader.cpp
 +++ b/mdlcompiler/dmxloader.cpp
 @@ -1,17 +1,22 @@
@@ -1122922,7 +1122922,7 @@ index d37f563..4037d9b 100644
      info.physics = physics;
      info.filter = filter;
      info.source = &out;
-@@ -1671,7 +1775,7 @@ void CalcTriangleTangentSpace(const pm::Vector3& p0, const pm::Vector3& p1, cons
+@@ -1671,14 +1775,11 @@ void CalcTriangleTangentSpace(const pm::Vector3& p0, const pm::Vector3& p1, cons
    // SMD loader; it still uses the anon-namespace CalcTriangleTangentSpace above.
  
  // reference CalcModelTangentSpaces
@@ -1122930,8 +1122930,33 @@ index d37f563..4037d9b 100644
 +void CalcModelTangentSpaces(Source& src, bool smoothSeams) {
      for (int meshID = 0; meshID < src.nummeshes; meshID++) {
          SrcMesh* pMesh = &src.mesh[src.meshindex[meshID]];
-         // vert -> face lists, CSR (counts, prefix sum, fill) rather than a
-@@ -1714,6 +1818,12 @@ void CalcModelTangentSpaces(Source& src) {
+-        // vert -> face lists, CSR (counts, prefix sum, fill) rather than a
+-        // vector per vertex: same ascending-faceID order, one allocation.
+-        // REFERENCE QUIRK (parity): s_face_t.d is 0 for triangles (calloc),
+-        // but the quad check is `d != 0xFFFFFFFF` - so EVERY triangle face is
+-        // also appended to vertex 0's map, skewing its tangent.
++        // Vertex-to-face lists (counts, prefix sum, fill) preserve face order.
++        // Each vertex receives only faces that actually contain it.
+         std::vector<int> mapStart(static_cast<size_t>(pMesh->numvertices) + 1, 0);
+         std::vector<int> mapFaces;
+         {
+@@ -1687,7 +1788,6 @@ void CalcModelTangentSpaces(Source& src) {
+                 mapStart[pFace->a + 1]++;
+                 mapStart[pFace->b + 1]++;
+                 mapStart[pFace->c + 1]++;
+-                mapStart[1]++;
+             }
+             for (int i = 0; i < pMesh->numvertices; i++)
+                 mapStart[i + 1] += mapStart[i];
+@@ -1698,7 +1798,6 @@ void CalcModelTangentSpaces(Source& src) {
+                 mapFaces[cursor[pFace->a]++] = faceID;
+                 mapFaces[cursor[pFace->b]++] = faceID;
+                 mapFaces[cursor[pFace->c]++] = faceID;
+-                mapFaces[cursor[0]++] = faceID;
+             }
+         }
+ 
+@@ -1714,6 +1813,12 @@ void CalcModelTangentSpaces(Source& src) {
                                       faceTVect[faceID]);
          }
  
@@ -1122944,7 +1122969,7 @@ index d37f563..4037d9b 100644
          for (int vertID = 0; vertID < pMesh->numvertices; vertID++) {
              SrcVertex& vert = src.vertex[vertID + pMesh->vertexoffset];
              const pm::Vector3& normal = vert.normal;
-@@ -1724,6 +1834,17 @@ void CalcModelTangentSpaces(Source& src) {
+@@ -1724,6 +1829,17 @@ void CalcModelTangentSpaces(Source& src) {
                  tVect.x += faceTVect[f].x; tVect.y += faceTVect[f].y; tVect.z += faceTVect[f].z;
              }
  
@@ -1122962,7 +1122987,7 @@ index d37f563..4037d9b 100644
              auto cross = [](const pm::Vector3& a, const pm::Vector3& b) {
                  return pm::Vector3{a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z,
                                     a.x * b.y - a.y * b.x};
-@@ -1810,6 +1931,14 @@ void BuildIndividualMeshes(const MeshTemp& tmp, FlexTemp* flex, Source& out) {
+@@ -1810,6 +1926,14 @@ void BuildIndividualMeshes(const MeshTemp& tmp, FlexTemp* flex, Source& out) {
          ufaces[i].c = AddToVlist(st, f.c, f.material, f.nc, f.tc);
      } }
  
@@ -1122977,7 +1123002,7 @@ index d37f563..4037d9b 100644
      // reference order: UnifyIndices -> BuildVertexAnimations -> sort/remap
      if (flex)
          BuildVertexAnimations(*flex, st, out);
-@@ -1887,6 +2016,11 @@ void BuildIndividualMeshes(const MeshTemp& tmp, FlexTemp* flex, Source& out) {
+@@ -1887,6 +2011,11 @@ void BuildIndividualMeshes(const MeshTemp& tmp, FlexTemp* flex, Source& out) {
          }
      }
  
@@ -1122989,7 +1123014,7 @@ index d37f563..4037d9b 100644
      // RemapVertexAnimations: vanims are MODEL relative -
      // translate creation-order listdata indices to the sorted vertex order
      for (SrcMorphAnim& morph : out.morphs) {
-@@ -2178,14 +2312,7 @@ void CaptureFlexRig(const dmx::Element* comboOp, const ComboTemp& combo, FlexRig
+@@ -2178,14 +2307,7 @@ void CaptureFlexRig(const dmx::Element* comboOp, const ComboTemp& combo, FlexRig
                  } else if (rule->className == "DmeFlexRuleExpression") {
                      if (auto e = rule->GetString("expr"))
                          fr.expr = *e;
@@ -1123005,7 +1123030,7 @@ index d37f563..4037d9b 100644
                  } else if (rule->className == "DmeFlexRuleLocalVar") {
                      fr.isLocalVar = true;
                  } else {
-@@ -2206,6 +2333,9 @@ void CaptureFlexRig(const dmx::Element* comboOp, const ComboTemp& combo, FlexRig
+@@ -2206,6 +2328,9 @@ void CaptureFlexRig(const dmx::Element* comboOp, const ComboTemp& combo, FlexRig
  int MaterialTable::LookupTexture(const char* name, bool relative) {
      // reference LookupTexture: names are stored extension-stripped (path kept).
      // Q_StripExtension: drop the extension, keep any directory.
@@ -1123015,7 +1123040,7 @@ index d37f563..4037d9b 100644
      std::string noExt = name;
      {
          size_t dot = noExt.find_last_of('.');
-@@ -2495,22 +2625,52 @@ void LoadPhysicsPrimitives(const dmx::Element* root, float scale, MaterialTable&
+@@ -2495,22 +2620,52 @@ void LoadPhysicsPrimitives(const dmx::Element* root, float scale, MaterialTable&
  
  bool LoadDmxSource(const dmx::Datamodel& dm, Source& out, MaterialTable& mats, float scale,
                     std::string* err, bool morphSource, MeshFilter* filter, bool animOnly,
@@ -1123069,7 +1123094,7 @@ index d37f563..4037d9b 100644
      // upAxis (set-once): reference switches g_defaultrotation for Y-up DMX
      if (!s_bUpAxisChecked) {
          if (auto up = model->GetString("upAxis")) {
-@@ -2531,6 +2691,9 @@ bool LoadDmxSource(const dmx::Datamodel& dm, Source& out, MaterialTable& mats, f
+@@ -2531,6 +2686,9 @@ bool LoadDmxSource(const dmx::Datamodel& dm, Source& out, MaterialTable& mats, f
      ComboTemp comboTemp;
      if (morphSource && !animOnly) {
          flexTemp.enabled = true;
@@ -1123079,7 +1123104,7 @@ index d37f563..4037d9b 100644
          // controls first - GenerateWrinkleDeltas runs before the meshes load
          if (const dmx::Element* comboOp = root->GetElement("combinationOperator"))
              ParseComboControls(comboOp, comboTemp, flexTemp);
-@@ -2538,8 +2701,9 @@ bool LoadDmxSource(const dmx::Datamodel& dm, Source& out, MaterialTable& mats, f
+@@ -2538,8 +2696,9 @@ bool LoadDmxSource(const dmx::Datamodel& dm, Source& out, MaterialTable& mats, f
  
      BoneMap boneMap;
      out.numbones = LoadSkeleton(skeleton, model, out, boneMap);
@@ -1123090,7 +1123115,7 @@ index d37f563..4037d9b 100644
  
      // geometry (if any mesh dags exist under the model). Skipped whole for an
      // animation reference: geometry is model data and reading it would register
-@@ -2549,8 +2713,8 @@ bool LoadDmxSource(const dmx::Datamodel& dm, Source& out, MaterialTable& mats, f
+@@ -2549,8 +2708,8 @@ bool LoadDmxSource(const dmx::Datamodel& dm, Source& out, MaterialTable& mats, f
      if (!animOnly) {
          PULSE_PERF("load", "LoadMeshes");
          if (!LoadMeshes(model, scale, boneMap, mats, tmp, flexTemp.enabled ? &flexTemp : nullptr,
@@ -1123101,7 +1123126,7 @@ index d37f563..4037d9b 100644
              return false;
          }
          if (physicsShapes)
-@@ -2564,9 +2728,11 @@ bool LoadDmxSource(const dmx::Datamodel& dm, Source& out, MaterialTable& mats, f
+@@ -2564,9 +2723,11 @@ bool LoadDmxSource(const dmx::Datamodel& dm, Source& out, MaterialTable& mats, f
      if (flexTemp.enabled)
          AddFlexKeys(comboTemp, flexTemp, out);
  
@@ -1123137,10 +1123162,18 @@ index b387512..6dd74f9 100644
  // $datamodelflexes: pull just the combination-operator rig out of a DMX (no
  // skeleton/mesh/morphs). A file with no combination operator yields an empty
 diff --git a/mdlcompiler/dmxrig.cpp b/mdlcompiler/dmxrig.cpp
-index 17cfcec..88e6809 100644
+index 17cfcec..23cebf7 100644
 --- a/mdlcompiler/dmxrig.cpp
 +++ b/mdlcompiler/dmxrig.cpp
-@@ -16,6 +16,147 @@ namespace lim = pulse::limits;
+@@ -4,6 +4,7 @@
+ 
+ #include "dmxrig.h"
+ 
++#include <algorithm>
+ #include <cmath>
+ #include <cstdio>
+ #include <cstring>
+@@ -16,6 +17,147 @@ namespace lim = pulse::limits;
  
  namespace {
  
@@ -1123288,7 +1123321,94 @@ index 17cfcec..88e6809 100644
  // The reference converts through DOUBLE; a float pi/180 is off by 1 ULP on
  // values like 35 deg and that lands in the .mdl (same helper as qcloader).
  float DegToRad(float deg) {
-@@ -402,6 +543,8 @@ bool LoadDmxJoints(const dmx::Datamodel& dm, cm::CompileInput& in, bool jigglebo
+@@ -294,10 +436,9 @@ void WalkAttachments(const dmx::Element* dag, float scale, cm::CompileInput& in,
+ }
+ 
+ // root."hitboxSetList" -> DmeHitboxSetList."hitboxSetList" -> DmeHitboxSet
+-// ("hitboxList" of DmeHitbox). Reference LoadDmxHitboxes: hitboxes are
+-// model-global and first-to-populate wins, so an existing $hitboxset makes the
+-// whole DMX list a no-op. An EMPTY set is skipped - a stray "default" set would
+-// suppress the compile stage's auto-generation.
++// ("hitboxList" of DmeHitbox). A new set is imported whole. An existing set
++// keeps its hitboxes and gains DMX hitboxes for bones it does not already cover.
++// An empty set is skipped so it does not suppress automatic hitbox generation.
+ void AddHitboxes(const dmx::Element* root, cm::CompileInput& in) {
+     const dmx::Element* list = root->GetElement("hitboxSetList");
+     if (!list)
+@@ -305,35 +446,46 @@ void AddHitboxes(const dmx::Element* root, cm::CompileInput& in) {
+     const std::vector<dmx::ElementPtr>* sets = list->GetElementArray("hitboxSetList");
+     if (!sets || sets->empty())
+         return;
+-    if (!in.hitboxsets.empty()) {
+-        std::fprintf(stderr, "warning: DMX hitboxSetList ignored - hitbox sets are already "
+-                             "defined ($hitboxset or an earlier $datamodeljoints)\n");
+-        return;
+-    }
+-
+     for (const dmx::Element* set : *sets) {
+         if (!set) continue;
+         const std::vector<dmx::ElementPtr>* boxes = set->GetElementArray("hitboxList");
+         if (!boxes || boxes->empty())
+             continue;
+-        if (in.hitboxsets.size() >= static_cast<size_t>(lim::kMaxHitboxSets)) {
++        const auto existing = std::find_if(in.hitboxsets.begin(), in.hitboxsets.end(),
++            [&](const cm::HitboxSet& hitboxSet) {
++                return _stricmp(hitboxSet.name.c_str(), set->name.c_str()) == 0;
++            });
++        const bool appendSet = existing == in.hitboxsets.end();
++        if (appendSet && in.hitboxsets.size() >= static_cast<size_t>(lim::kMaxHitboxSets)) {
+             std::fprintf(stderr, "warning: too many hitbox sets, ignoring \"%s\"\n",
+                          set->name.c_str());
+-            break;
++            continue;
+         }
+ 
+-        cm::HitboxSet hs;
+-        hs.name = set->name;
++        cm::HitboxSet fresh;
++        cm::HitboxSet& hs = appendSet ? fresh : *existing;
++        if (appendSet)
++            hs.name = set->name;
++        // Preserve all boxes on a new bone in this import, even when the DMX has several.
++        const auto existingCount = hs.hitboxes.size();
++        size_t conflicts = 0;
+         for (const dmx::Element* box : *boxes) {
+             if (!box) continue;
++            cm::HitBox hb;
++            if (const std::string* bone = box->GetString("boneName"))
++                hb.bonename = *bone;
++            if (std::any_of(hs.hitboxes.begin(), hs.hitboxes.begin() + existingCount,
++                    [&](const cm::HitBox& other) {
++                        return _stricmp(other.bonename.c_str(), hb.bonename.c_str()) == 0;
++                    })) {
++                ++conflicts;
++                continue;
++            }
+             if (hs.hitboxes.size() >= static_cast<size_t>(lim::kMaxHitboxesPerSet)) {
+                 std::fprintf(stderr, "warning: too many hitboxes for hitbox set \"%s\", max %d\n",
+                              hs.name.c_str(), lim::kMaxHitboxesPerSet);
+                 break;
+             }
+-            cm::HitBox hb;
+-            if (const std::string* bone = box->GetString("boneName"))
+-                hb.bonename = *bone;
+             hb.group = box->GetInt("groupId", 0);
+             // scaled like Cmd_Hitbox's scale_vertex, so DMX hitboxes respect $scale
+             const dmx::Vector3 lo = box->GetVector3("minBounds");
+@@ -347,7 +499,11 @@ void AddHitboxes(const dmx::Element* root, cm::CompileInput& in) {
+             // reference leaves these unnamed, like an $hbox with no `name`
+             hs.hitboxes.push_back(std::move(hb));
+         }
+-        in.hitboxsets.push_back(std::move(hs));
++        if (conflicts)
++            std::fprintf(stderr, "warning: %zu hitbox(es) in imported set \"%s\" skipped because their bones already have hitboxes\n",
++                         conflicts, hs.name.c_str());
++        if (appendSet && !fresh.hitboxes.empty())
++            in.hitboxsets.push_back(std::move(fresh));
+     }
+ }
+ 
+@@ -402,6 +558,8 @@ bool LoadDmxJoints(const dmx::Datamodel& dm, cm::CompileInput& in, bool jigglebo
      }
      if (hitboxes)
          AddHitboxes(root, in);
@@ -1123297,6 +1123417,23 @@ index 17cfcec..88e6809 100644
      return true;
  }
  
+diff --git a/mdlcompiler/dmxrig.h b/mdlcompiler/dmxrig.h
+index 472c7ae..b1aef31 100644
+--- a/mdlcompiler/dmxrig.h
++++ b/mdlcompiler/dmxrig.h
+@@ -21,9 +21,9 @@ namespace pulse::loader {
+ // Append requested markup to `in`. `jigglebones`/`proceduralbones`/`attachments`
+ // walk the skeleton dag tree (DmeJiggleBone, DmeQuatInterpBone+DmeAimAtBone,
+ // DmeAttachment); `hitboxes` reads the root's hitboxSetList. First definition
+-// of a name wins, so an earlier $jigglebone beats the DMX; any hitbox set
+-// already declared makes the DMX list a no-op (all-or-nothing). Imported
+-// attachments are tagged kAttachIsFromSource and must stay ordered after
++// of a name wins. An existing hitbox set only gains hitboxes for bones it
++// does not already cover. Imported attachments are tagged kAttachIsFromSource
++// and must stay ordered after
+ // scripted ones (reference ReorderSourceAttachmentsLast).
+ bool LoadDmxJoints(const pulse::dmx::Datamodel& dm, compile::CompileInput& in,
+                    bool jigglebones, bool proceduralbones, bool hitboxes,
 diff --git a/mdlcompiler/facemarkup.cpp b/mdlcompiler/facemarkup.cpp
 index 02d1bce..526d10f 100644
 --- a/mdlcompiler/facemarkup.cpp
@@ -1125818,7 +1125955,7 @@ index d460e13..c4b483f 100644
              // sequence-level delta = STUDIO_DELTA|STUDIO_POST; predelta = DELTA
              if (e->GetBool("delta", false)) seq.flags |= kStudioDelta | kStudioPost;
 diff --git a/mdlcompiler/qcloader.cpp b/mdlcompiler/qcloader.cpp
-index ddac291..2c7fba8 100644
+index ddac291..bf91245 100644
 --- a/mdlcompiler/qcloader.cpp
 +++ b/mdlcompiler/qcloader.cpp
 @@ -14,8 +14,10 @@
@@ -1126373,6 +1126510,19 @@ index ddac291..2c7fba8 100644
                  edit.name = r.text;
                  src = LoadSource(c, r.text, r.line, /*morphSource=*/true, &edit);
                  if (!src)
+@@ -1394,9 +1619,9 @@ bool CmdModelGroupPreset(Ctx& c, const Token& cmd) {
+ // (may be a different file than the mesh - borrows another character's rig).
+ // Neither builds skeleton or geometry; an imported entry with no matching bone
+ // is dropped like a hand-written one, EXCEPT a hitbox, which is still a hard
+-// $hitboxset error. Empty import list = import everything. First definition
+-// wins on duplicates, except hitbox sets: any set already declared makes the
+-// whole imported list a no-op (model-global, all-or-nothing).
++// $hitboxset error. An empty import list imports everything. First definition
++// wins on duplicates. An existing hitbox set can gain DMX hitboxes on bones
++// it does not already cover.
+ // ---------------------------------------------------------------------------
+ 
+ // Comma-join the categories a $datamodel* actually imports, for the load print.
 @@ -1539,7 +1764,7 @@ bool CmdDataModelJoints(Ctx& c, const Token& cmd) {
          return false;
  
@@ -1126868,6 +1127018,15 @@ index ddac291..2c7fba8 100644
          return 1;
      }
      if (_stricmp(o.c_str(), "framestart") == 0) {
+@@ -2602,7 +3009,7 @@ int ApplyAnimOption(Ctx& c, const Token& t, cm::CompileInput::InAnim& a) {
+             return -1;
+         return 1;
+     }
+-    if (_stricmp(o.c_str(), "frame") == 0) {
++    if (_stricmp(o.c_str(), "frame") == 0 || _stricmp(o.c_str(), "frames") == 0) {
+         if (!c.WantInt("a start frame", t, a.startframe) ||
+             !c.WantInt("an end frame", t, a.endframe))
+             return -1;
 @@ -2666,6 +3073,7 @@ int ApplyAnimOption(Ctx& c, const Token& t, cm::CompileInput::InAnim& a) {
          cmd.kind = cm::CompileInput::InAnim::InCmd::Weights;
          if (!c.Want("a weightlist name", t, cmd.name))
@@ -1137658,7 +1137817,7 @@ index 139170b..d1f141c 100644
  }
  
 diff --git a/subtools/ag2proportions/rig.cpp b/subtools/ag2proportions/rig.cpp
-index 5c810f8..16ec35d 100644
+index 5c810f8..8650a24 100644
 --- a/subtools/ag2proportions/rig.cpp
 +++ b/subtools/ag2proportions/rig.cpp
 @@ -319,8 +319,12 @@ void SaveModelDmx(const fs::path& path, const char* modelName, const std::vector
@@ -1137695,7 +1137854,21 @@ index 5c810f8..16ec35d 100644
              throw runtime_error(std::string("the rig lacks CS2 core bone ") + core);
  
      const std::vector<pm::matrix3x4> rigWorld = WorldTransforms(rig);
-@@ -500,6 +506,37 @@ std::vector<Bone> TargetPose(const std::vector<Bone>& skeleton, const std::vecto
+@@ -495,11 +501,50 @@ std::vector<Bone> TargetPose(const std::vector<Bone>& skeleton, const std::vecto
+             warnings.push_back("bone axes differ on " + bone.name + ": its offset from " +
+                                stock[bone.parent].name + " points " + std::to_string(static_cast<int>(angle)) +
+                                " degrees from stock, so the clip may place it off");
+-        target[i].position = mine.position;
++        // Near the clip compiler's rounding tolerance, export noise can
++        // round differently between frames and leave the track non-static.
++        // Keep translation deltas below 0.001 on each axis at stock.
++        const auto snapToStock = [](float authored, float stockValue) {
++            return std::abs(authored - stockValue) < 0.001f ? stockValue : authored;
++        };
++        target[i].position = {snapToStock(mine.position.x, bone.position.x),
++                              snapToStock(mine.position.y, bone.position.y),
++                              snapToStock(mine.position.z, bone.position.z)};
+     }
      return target;
  }
  
