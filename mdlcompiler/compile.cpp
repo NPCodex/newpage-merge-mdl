@@ -4424,6 +4424,7 @@ Vector3 ApplyShapeFraming(const ShapeFraming& f, Vector3 p) {
 }
 
 bool GatherShapeVerts(const Ctx& ctx, const PhysicsShape& shape,
+                      const std::vector<matrix3x4>& propPose,
                       std::vector<phys::Vec3>& out, src::Source& weldSource, std::string* err) {
     const src::Source* ps = shape.source;
     const bool haveGlobal = !ctx.in->physAssumeWorldspace &&
@@ -4431,7 +4432,8 @@ bool GatherShapeVerts(const Ctx& ctx, const PhysicsShape& shape,
     const ShapeFraming framing = MakeShapeFraming(shape);
     const float precision = ctx.in->csgo.collisionPrecision;
     std::vector<matrix3x4> destBoneToWorld;
-    if (shape.sourceOffsetSet && haveGlobal) {
+    const bool remapSource = haveGlobal && (shape.sourceOffsetSet || !propPose.empty());
+    if (remapSource) {
         std::vector<matrix3x4> srcBoneToWorld;
         BuildRawTransformsBind(ctx, ps, srcBoneToWorld);
         TranslateAnimations(ctx, ps, srcBoneToWorld, destBoneToWorld);
@@ -4442,32 +4444,32 @@ bool GatherShapeVerts(const Ctx& ctx, const PhysicsShape& shape,
     weldSource.vertex = ps->vertex;
     for (size_t i = 0; i < ps->vertex.size(); i++) {
         Vector3 p = haveGlobal ? ps->globalVertices[i].position : ps->vertex[i].position;
+        auto& raw = weldSource.vertex[i];
         if (shape.sourceOffsetSet) {
-            auto& raw = weldSource.vertex[i];
             raw.position = pm::VectorTransform(raw.position, shape.sourceOffset);
             raw.normal = pm::VectorRotate(raw.normal, shape.sourceOffset);
             p = raw.position;
-            if (haveGlobal) {
-                Vector3 mapped{};
-                bool mappedAny = false;
-                for (int n = 0; n < raw.boneweight.numbones; ++n) {
-                    const int local = raw.boneweight.bone[n];
-                    if (local < 0 || local >= static_cast<int>(ps->boneLocalToGlobal.size()))
-                        continue;
-                    const int bone = ps->boneLocalToGlobal[local];
-                    if (bone < 0 || bone >= static_cast<int>(destBoneToWorld.size())) continue;
-                    const Vector3 boneLocal = pm::VectorITransform(p, destBoneToWorld[bone]);
-                    const Vector3 world = pm::VectorTransform(boneLocal, ctx.out->bones[bone].boneToPose);
-                    mapped.x += raw.boneweight.weight[n] * world.x;
-                    mapped.y += raw.boneweight.weight[n] * world.y;
-                    mapped.z += raw.boneweight.weight[n] * world.z;
-                    mappedAny = true;
-                }
-                if (mappedAny) p = mapped;
+        }
+        if (remapSource) {
+            Vector3 mapped{};
+            bool mappedAny = false;
+            for (int n = 0; n < raw.boneweight.numbones; ++n) {
+                const int local = raw.boneweight.bone[n];
+                if (local < 0 || local >= static_cast<int>(ps->boneLocalToGlobal.size()))
+                    continue;
+                const int bone = ps->boneLocalToGlobal[local];
+                if (bone < 0 || bone >= static_cast<int>(destBoneToWorld.size())) continue;
+                const Vector3 boneLocal = pm::VectorITransform(raw.position, destBoneToWorld[bone]);
+                const matrix3x4& pose = propPose.empty() ? ctx.out->bones[bone].boneToPose : propPose[bone];
+                const Vector3 world = pm::VectorTransform(boneLocal, pose);
+                mapped.x += raw.boneweight.weight[n] * world.x;
+                mapped.y += raw.boneweight.weight[n] * world.y;
+                mapped.z += raw.boneweight.weight[n] * world.z;
+                mappedAny = true;
             }
+            if (mappedAny) p = mapped;
         }
         p = ApplyShapeFraming(framing, p);
-        const auto& raw = weldSource.vertex[i];
         if (!std::isfinite(p.x) || !std::isfinite(p.y) || !std::isfinite(p.z) ||
             !std::isfinite(raw.position.x) || !std::isfinite(raw.position.y) ||
             !std::isfinite(raw.position.z) || !std::isfinite(raw.normal.x) ||
@@ -4689,7 +4691,8 @@ void BuildSingleGroupForFaces(const src::Source* ps, const std::vector<SrcTri>& 
 bool BuildConvexesForGroups(const std::vector<std::vector<int>>& groups,
                             const std::vector<phys::Vec3>& verts, const char* shapeName,
                             bool remove2d, unsigned int gameData,
-                            std::vector<phys::Convex*>& out, std::string* err) {
+                            std::vector<phys::Convex*>& out, std::string* err,
+                            bool skipThinJoints = false) {
     for (const std::vector<int>& group : groups) {
         if (group.size() < 3)
             continue;
@@ -4707,6 +4710,8 @@ bool BuildConvexesForGroups(const std::vector<std::vector<int>>& groups,
             std::printf("WARNING: physics shape \"%s\" has 2-dimensional geometry "
                         "(less than %.3f inches thick)\n",
                         shapeName, kPlanarEpsilon);
+            if (skipThinJoints)
+                continue;
         }
 
         std::string hullErr;
@@ -5565,17 +5570,18 @@ bool BuildRagdollCollision(Ctx& ctx, const std::vector<GeneratedShape>& generate
             std::vector<phys::Convex*> convexes;
             // gameData is the 1-based global bone, which is how vphysics maps a
             // hull back to the bone it drives (0 is reserved for a single body).
+            const bool legacyJoint = in.physBuildMode == PhysicsBuildMode::Ragdoll;
             if (!(in.physDecomposeConcave
                   ? DecomposeBoneFaces(boneVerts,faceList,shape,static_cast<unsigned int>(globalBone)+1,convexes,err)
                   : BuildConvexesForGroups(groups, boneVerts, shape.name.c_str(),shape.remove2d,
-                                        static_cast<unsigned int>(globalBone) + 1,convexes, err))) {
+                                        static_cast<unsigned int>(globalBone) + 1,convexes, err,
+                                        legacyJoint))) {
                 for (phys::Convex* c : convexes)
                     phys::ConvexFree(c);
                 freeBodies();
                 return false;
             }
-            if (in.physBuildMode == PhysicsBuildMode::Ragdoll &&
-                static_cast<int>(convexes.size()) > shape.maxConvex) {
+            if (legacyJoint && static_cast<int>(convexes.size()) > shape.maxConvex) {
                 std::printf("WARNING: costly collision body \"%s\" (%zu convex pieces, "
                             "%d allowed); building one hull\n",
                             m.bones[globalBone].name.c_str(), convexes.size(), shape.maxConvex);
@@ -5586,7 +5592,7 @@ bool BuildRagdollCollision(Ctx& ctx, const std::vector<GeneratedShape>& generate
                 BuildSingleGroupForFaces(ps, faceList, groups);
                 if (!BuildConvexesForGroups(groups, boneVerts, shape.name.c_str(), shape.remove2d,
                                             static_cast<unsigned int>(globalBone) + 1,
-                                            convexes, err)) {
+                                            convexes, err, legacyJoint)) {
                     freeBodies();
                     return false;
                 }
@@ -5823,6 +5829,9 @@ bool BuildRagdollCollision(Ctx& ctx, const std::vector<GeneratedShape>& generate
     return true;
 }
 
+void CalcBoneTransforms(Ctx& ctx, Anim& panim, int frame,
+                        std::vector<matrix3x4>& boneToWorld);
+
 bool BuildCollisionModel(Ctx& ctx, std::string* err) {
     CompiledModel& m = *ctx.out;
     const CompileInput& in = *ctx.in;
@@ -5889,6 +5898,14 @@ bool BuildCollisionModel(Ctx& ctx, std::string* err) {
 
     const int physBone = physBones[0];
 
+    // Legacy $collisionmodel is in prop space. StudioMDL poses the vertices
+    // using frame zero of the first compiled animation.
+    std::vector<matrix3x4> propPose;
+    if (in.physBuildMode == PhysicsBuildMode::Single && !in.physAssumeWorldspace &&
+        !m.anims.empty() && !m.anims.front().sanim.empty()) {
+        CalcBoneTransforms(ctx, m.anims.front(), 0, propPose);
+    }
+
     // ---- build the convex pieces -----------------------------------------
     std::vector<phys::Convex*> convexes;
     std::vector<phys::Vec3> allVerts;
@@ -5927,7 +5944,7 @@ bool BuildCollisionModel(Ctx& ctx, std::string* err) {
         if (shape.kind != PhysicsShapeKind::FromFile) continue;
         PreparedCollisionShape item;
         item.shape = &shape;
-        if (!GatherShapeVerts(ctx, shape, item.vertices, item.weldSource, err)) {
+        if (!GatherShapeVerts(ctx, shape, propPose, item.vertices, item.weldSource, err)) {
             freeConvexes();
             return false;
         }
@@ -6861,8 +6878,6 @@ void AddDeltas(CompiledModel& m, Anim& panim, int frame, float s,
 
 // defined below, used by the align and calcblend passes
 void CalcBoneTransforms(Ctx& ctx, Anim& panim, Anim* pbaseanim, int frame,
-                        std::vector<matrix3x4>& boneToWorld);
-void CalcBoneTransforms(Ctx& ctx, Anim& panim, int frame,
                         std::vector<matrix3x4>& boneToWorld);
 
 Vector3 VecSub(const Vector3& a, const Vector3& b) {
@@ -12742,15 +12757,6 @@ bool Compile(CompileInput& input, CompiledModel& out, std::string* err) {
     BalanceGlobalBoneWeights(ctx);
     { PULSE_TIME_PASS("UnifyLods"); UnifyLods(ctx); }
 
-    // ---- physics ----
-    // Runs here because it is the first point where geometry is final and in
-    // global pose space (RemapVertices has filled globalVertices), and it is
-    // still ahead of CalcSequenceBoundingBoxes so the collision hull can widen
-    // the model bounds.
-    { PULSE_TIME_PASS("BuildCollisionModel");
-      if (!BuildCollisionModel(ctx, err)) return false; }
-    if (!surfaceproperties::ResolvePhysicsMass(out, input.physAutoMass, err)) return false;
-
     // ---- animation ----
     { PULSE_TIME_PASS("RemapAnimations");
       if (!RemapAnimations(ctx, err)) return false; }
@@ -12797,6 +12803,12 @@ bool Compile(CompileInput& input, CompiledModel& out, std::string* err) {
     // pose parameter keys, including calcblend's measured ranges
     if (!CalcPoseParameters(ctx, err))
         return false;
+
+    // Single-body legacy collision needs the processed first animation frame.
+    // Build before output bounds are finalized.
+    { PULSE_TIME_PASS("BuildCollisionModel");
+      if (!BuildCollisionModel(ctx, err)) return false; }
+    if (!surfaceproperties::ResolvePhysicsMass(out, input.physAutoMass, err)) return false;
 
     // ReLinkAttachments' eyeball tail + mouth links, then the missing-lid
     // fallback - reference order is ReLinkAttachments, CheckEyeballSetup,

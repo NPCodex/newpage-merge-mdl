@@ -709,7 +709,19 @@ Missing manifests warn and fall back to density 2000 with solid-volume mass. Unk
 
 ### Appended collision sources
 
-Within `$collisionmodel`, `$addconvexsrc file ["offset pos[ x y z ] angle[ pitch yaw roll ] scale[ f ]"] [concave]` accepts its options on the same line. Angles are degrees; the finite nonzero scale may be negative. The offset follows the reference SMD physics coordinate conversion and compensates for the active source scale before final bind-space remapping. Reusing a source does not alter render geometry or another instance.
+### Legacy prop collision
+
+`$collisionmodel` uses frame zero of the first compiled animation to place its
+collision mesh. This keeps a prop's hull aligned when its starting pose rotates
+or translates the model away from the mesh bind pose. Recompile affected older
+models from their original QC and replace the matching model and physics files.
+
+`$collisionjoints` builds hulls in bone-local space. Its legacy convex builder
+skips pieces that the 0.5-inch planar heuristic rejects. A bone left without a
+hull follows its surviving physics parent. The test bow's thin string falls
+into this case. See the [GMod comparison](VALIDATION.md#v135-prop-collision).
+
+Within `$collisionmodel`, `$addconvexsrc file ["offset pos[ x y z ] angle[ pitch yaw roll ] scale[ f ]"] [concave]` accepts its options on the same line. Angles are degrees and the finite nonzero scale may be negative. The offset follows the reference SMD physics coordinate conversion and compensates for the active source scale before posing the collision vertices. Reusing a source does not alter render geometry or another instance.
 
 ```qc
 $collisionmodel root.smd {

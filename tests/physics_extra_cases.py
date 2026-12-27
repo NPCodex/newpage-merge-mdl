@@ -4,6 +4,40 @@ import struct
 
 
 class PhysicsExtraCases:
+    def test_collisionmodel_uses_first_animation_pose(self):
+        self.extra_boxes('prop.smd', [(2, 3, 4, 12, 6, 8)])
+        self.write('pose.smd', 'version 1\nnodes\n0 "root" -1\nend\nskeleton\n'
+                              'time 0\n0 4 6 8 0 0 0\nend\n')
+        self.scene_qc('$modelname prop\n$origin 0 0 0 -90\n$body m prop.smd\n'
+                      '$sequence start pose.smd rotate 0\n'
+                      '$sequence later prop.smd\n$collisionmodel prop.smd { $mass 10 }\n')
+        _, hulls, _ = self.extra_phy_hulls('prop')
+        bounds = tuple(tuple(round(f(p[i] for p in hulls[0]), 3) for i in range(3))
+                       for f in (min, max))
+        self.assertEqual(bounds, ((-12, 6, 12), (-9, 16, 16)))
+
+    def test_collisionjoints_drops_thin_body_and_maps_bone_to_parent(self):
+        self.extra_boxes('rig.smd', [(0, 0, 0, 10, 10, 10), (20, 0, 0, 28, 8, .25)])
+        rig = (self.root / 'rig.smd').read_text().replace(
+            '0 "root" -1\n', '0 "root" -1\n1 "thin" 0\n').replace(
+            'time 0\n0 0 0 0 0 0 0\n', 'time 0\n0 0 0 0 0 0 0\n1 0 0 0 0 0 0\n')
+        lines = rig.splitlines()
+        for i, line in enumerate(lines):
+            fields = line.split()
+            if len(fields) == 9 and float(fields[1]) >= 20:
+                fields[0] = '1'
+                lines[i] = ' '.join(fields)
+        self.write('rig.smd', '\n'.join(lines) + '\n')
+        self.scene_qc('$modelname rig\n$origin 0 0 0 -90\n$body m rig.smd\n'
+                      '$collisionjoints rig.smd { $mass 2 $rootbone root }\n')
+        _, hulls, _ = self.extra_phy_hulls('rig')
+        self.assertEqual(len(hulls), 1)
+        self.assertLess(max(p[0] for p in hulls[0]), 11)
+        data = self.mdl('rig')
+        count, bones = struct.unpack_from('<2i', data, 156)
+        self.assertEqual(count, 2)
+        self.assertEqual(struct.unpack_from('<i', data, bones + 216 + 172)[0], 0)
+
     def test_collision_tolerance_chain_preserves_island(self):
         # Three closed boxes have a corresponding vertex at 0, .75 and 1.5.
         # With epsilon 1, the last cube first matches the middle cube, whose

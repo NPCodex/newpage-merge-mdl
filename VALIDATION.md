@@ -1,6 +1,14 @@
 # 当前验证入口
 
-当前源码为 **v1.3.4**。Windows 本地构建通过 505 项兼容回归、20 项反编译往返测试和 66 项自动化测试。新增回归核对 VTA 单侧位移、立体 Flex 写出的 side 字节、不同 derivative 参数的序列，以及多网格的 PulseQC 表情往返。Medusa 表情版 `combine_compile.qc` 在隔离目录通过编译与输出结构检查（81 骨、46,510 顶点）。该验证覆盖 Windows 文件输出，游戏内行为和 Linux 构建待单独验证。
+<a id="v135-prop-collision"></a>
+
+## v1.3.5 道具碰撞
+
+用原始 QC 和 DMX 分别在 GMod 64 位 StudioMDL（2026-12-11）、v1.3.4 和 v1.3.5 编译 Arrow、Bow、Bow2 和 Quiver，在本地 GMod 读取实际载入的 VPhysics 网格。Arrow、Bow2 和 Quiver 的碰撞在 v1.3.4 中与原版水平相差 90°。首帧定位修正后，四件道具的碰撞包围盒六个坐标与原版最大相差 0.016 英寸。Bow 的 `prop_ragdoll` 从两个刚体恢复为一个 2 kg 的刚体，弓弦骨随其父刚体移动。原版 Bow 的刚体含三个凸片，本工具生成一个凸片。此次验证覆盖网格范围、刚体数量和质量，凸包内部结构和动态手感可能仍有差异。
+
+Windows 本地通过 507 项兼容回归、20 项反编译往返测试和 66 项自动化测试。用户提供的 Medusa 表情版 `combine_compile.qc` 在隔离目录产出 81 骨、46,510 顶点和 18 个物理体。
+
+v1.3.4 的 Windows 历史验证包括 505 项兼容回归、20 项反编译往返测试、66 项自动化测试及一份隔离编译的 Medusa 表情模型。新增用例覆盖 VTA 单侧位移、立体 Flex 的 side 字节、不同 derivative 参数的序列和多网格 PulseQC 表情往返。
 
 v1.3.3 的历史回归覆盖首顶点切线、DMX 碰撞箱集合、`frame` 和 `frames` 输出帧数、AG2 位移阈值，以及 96 和 97 个控制器的 MDL 写出。目标游戏的限制见 [GMod 表情控制器兼容说明](COMPATIBILITY.md#gmod-flex-controllers)。
 

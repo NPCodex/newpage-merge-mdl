@@ -1,7 +1,9 @@
 # 五编译器功能整合清单 / Five-compiler integration checklist
 
 目标：以 PulseModel 为源码基础，将 CE、NekoMDL、StudioMDL 2013、StudioMDL++
-可用的模型编译功能整合到 NewPageMergeMDL。当前源码为 v1.3.4。[发布状态](https://github.com/NPCodex/newpage-merge-mdl/releases)及范围以对应发布说明为准。
+可用的模型编译功能整合到 NewPageMergeMDL。当前源码为 v1.3.5。[发布状态](https://github.com/NPCodex/newpage-merge-mdl/releases)及范围以对应发布说明为准。
+
+v1.3.5 修正 `$collisionmodel` 道具碰撞网格的首帧定位，并让 `$collisionjoints` 跳过退化的薄片刚体。四件道具的运行时对照见 [GMod 验证](VALIDATION.md#v135-prop-collision)。
 
 v1.3.4 移植 PulseModel v1.19.1-r1 的数值 Flex 左右映射、单侧 VTA Flex、多网格表情反编译和动画去重修复。[兼容说明](COMPATIBILITY.md#pulsemodel-flex-and-animation)
 
