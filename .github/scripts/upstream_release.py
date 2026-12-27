@@ -348,7 +348,7 @@ def create_source(root, pulse_repo, revision, base, patch):
     # still gate maintained compiler code; apply --3way --index rejects conflicts.
     run('git', 'diff', '--check', '--cached', '--', '.',
         ':(exclude)libs/assimp/**', ':(exclude)libs/tinyusdz/**',
-        ':(exclude)libs/cgltf/cgltf.h', cwd=root)
+        ':(exclude)libs/cgltf/cgltf.h', ':(exclude)libs/drlibs/**', cwd=root)
 
 
 def release_version(base, previous, content_fingerprint, release_inputs_sha256=None):

@@ -88,7 +88,7 @@ void ClipRotations(RadianEuler& rot) {
     // -float_pi, which is < -M_PI (double), so the second while bounces it back
     // to +float_pi - the reference lands on -3.1415925026f (inside the range)
     // and keeps the wrap. Found via tc8 byte-diff (anim values at the +-pi
-    // knife edge).  
+    // knife edge).
     // This is stupid but it make this shit more consistent. - Airi
     float* r = &rot.x;
     for (int j = 0; j < 3; j++) {
@@ -11060,6 +11060,17 @@ static std::string AnimSignature(const Anim& a) {
         SigVal(s, c.ikfixup.end);
         SigVal(s, c.ikfixup.contact);
         SigStr(s, c.parentBone); // LocalHierarchy; the rest reuses driver*/alignBone
+        SigVal(s, c.derivativeScale);
+        SigVal(s, c.keepDuration);
+        SigVal(s, c.splineDelta);
+        SigVal(s, c.compressFrames);
+        SigVal(s, c.counterHasTarget);
+        SigVal(s, c.counterAngles);
+        SigVal(s, c.forceDoPos);
+        SigVal(s, c.forceDoRot);
+        SigVal(s, c.forceRotLocal);
+        SigVal(s, c.forcePos);
+        SigVal(s, c.forceRot);
     }
     SigVal(s, static_cast<uint32_t>(a.ikrules.size()));
     for (const IkRule& r : a.ikrules) {
@@ -11081,6 +11092,8 @@ static std::string AnimSignature(const Anim& a) {
         SigVal(s, r.contact);
         SigVal(s, r.usesequence);
         SigVal(s, r.usesource);
+        SigVal(s, r.autosteps);
+        SigVal(s, r.autostepsCount);
         SigVal(s, r.flags);
     }
     return s;

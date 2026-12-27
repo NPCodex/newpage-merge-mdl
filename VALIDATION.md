@@ -1,6 +1,8 @@
 # 当前验证入口
 
-当前源码为 **v1.3.3**。Windows 本地构建通过 503 项兼容回归。专项对照验证了首顶点切线、DMX 碰撞箱集合、`frame` 和 `frames` 输出帧数、AG2 位移阈值，以及 96 和 97 个控制器的 MDL 写出。表情样例检查了文件数据，目标游戏的限制见 [GMod 表情控制器兼容说明](COMPATIBILITY.md#gmod-flex-controllers)。
+当前源码为 **v1.3.4**。Windows 本地构建通过 505 项兼容回归、20 项反编译往返测试和 66 项自动化测试。新增回归核对 VTA 单侧位移、立体 Flex 写出的 side 字节、不同 derivative 参数的序列，以及多网格的 PulseQC 表情往返。Medusa 表情版 `combine_compile.qc` 在隔离目录通过编译与输出结构检查（81 骨、46,510 顶点）。该验证覆盖 Windows 文件输出，游戏内行为和 Linux 构建待单独验证。
+
+v1.3.3 的历史回归覆盖首顶点切线、DMX 碰撞箱集合、`frame` 和 `frames` 输出帧数、AG2 位移阈值，以及 96 和 97 个控制器的 MDL 写出。目标游戏的限制见 [GMod 表情控制器兼容说明](COMPATIBILITY.md#gmod-flex-controllers)。
 
 **v1.3.2** 的 StudioMDL++ 截图诊断缺口与本地验证见 [修补记录](tests/reports/v1.3.2-studiomdlpp.md)及[机器记录](tests/reports/v1.3.2-studiomdlpp.json)。
 

@@ -2,9 +2,9 @@
 
 **Before every production compile, set `-game` to the target game/mod directory containing its correct `gameinfo.txt`.** Pass the directory, not the file, Steam root or `bin` directory. This is especially important for CSGO and MCV: AppID and mounts affect target layout, resources and defaults. Do not substitute another game's file. `-OutDir` controls output only and does not replace target selection. Keep existing assets and test isolated output in the intended game before replacing them. See the opening notes in [README.md](README.md) / [README.en.md](README.en.md) for format, material and runtime requirements.
 
-This fork uses PulseModel commit `0396e3d2263945896de7d3d4f457e5f47dfe0378`
-as its base. It does not include StudioMDL-CE or Tools++ binaries or claim
-complete behavioral parity. Implementations use public documentation and the
+The compatibility patch applies to PulseModel commit `20e4d45` (`v1.19.1-r1`)
+and reconstructs the maintained NewPageMergeMDL source with the selective ports
+listed below. Implementations use public documentation and the
 StudioMDL++ changelog supplied by the user on 2026-10-06, plus analysis and
 isolated differential tests of the user-supplied executable; see BINARY_ANALYSIS.md.
 
@@ -25,12 +25,27 @@ need independent sliders. Other games have their own runtime limits.
 [Facepunch API](https://wiki.facepunch.com/gmod/Entity:SetFlexWeight) ·
 [Faceposer source](https://github.com/Facepunch/garrysmod/blob/master/garrysmod/gamemodes/sandbox/entities/weapons/gmod_tool/stools/faceposer.lua#L62-L70)
 
+## PulseModel Flex and Animation
+
+NewPageMergeMDL ports the corrected left/right mapping for numeric `flexpair`
+and `$morphsplitstereo splitfactor`. Positive factors map +X to the left
+descriptor, and negative factors mirror it. Authored DMX balance without a
+split factor keeps its existing behavior. Remove the old name-swapping or
+negative-factor workaround where it was used to compensate for this bug.
+VTA `flex ... split` scales deltas on one side while retaining a single descriptor.
+
+PulseQC export imports the rigs of additional mesh files when they carry flex
+descriptors missing from the first file. Animation deduplication includes the
+command values and IK autostep counts, so different settings can produce
+distinct clips from the same source. The fork already rejects cyclic
+`$hierarchy` declarations.
+[PulseModel v1.19.1-r1 release notes](https://github.com/ToppiOfficial/PulseModel/releases/tag/v1.19.1-r1)
+
 ## PulseModel v1.17.5-r1 fixes
 
 NewPageMergeMDL v1.3.3 ports the release fixes for DMX/SMD first-vertex tangents,
 `$datamodeljoints` hitbox set merging, the `frames` animation range alias and
-AG2 translation deltas below `0.001`. The maintained overlay is based on
-`0396e3d`; this update applies those fixes directly to that source.
+AG2 translation deltas below `0.001`. That release used `0396e3d` as its overlay base.
 [Upstream release](https://github.com/ToppiOfficial/PulseModel/releases/tag/v1.17.5-r1)
 
 ## StudioMDL++ October 26, 2026 update

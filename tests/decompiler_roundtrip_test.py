@@ -13,6 +13,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from ce_morph_normals import make_fixture
 
 COMPILER, DECOMPILER, L4D = [str(Path(sys.argv.pop(1)).resolve()) for _ in range(3)]
 HEADER = 'version 1\nnodes\n0 "root" -1\n1 "child" 0\nend\nskeleton\n'
@@ -75,6 +76,29 @@ class DecompilerRoundtrip(unittest.TestCase):
         log = self.run_tool(DECOMPILER, source, '-outdir', dest, '-smdanimation',
                             '-dmxencoding', 'keyvalues2', *extra, success=success)
         return dest, log
+
+    def test_pulseqc_preserves_distinct_flex_rigs_on_multiple_meshes(self):
+        face, _, _, _ = make_fixture('unordered_subsets')
+        rename = str.maketrans('ABC', 'DEF')
+        second = re.sub(r'"([ABC][ABC_]*)"', lambda match: '"' + match[1].translate(rename) + '"',
+                        face)
+        source = self.fixture(qc='$body first first.dmx\n$body second second.dmx\n'
+                                 '$sequence idle anim.smd\n',
+                              files={'first.dmx': face, 'second.dmx': second,
+                                     'anim.smd': animation()})
+        export, _ = self.decompile(source, 'multi-flex', True, '-pulseqc')
+        script = next(export.rglob('*.pulseqc'))
+        imports = re.findall(r'^\$datamodelflexes "([^"]+)"', script.read_text(encoding='utf-8'),
+                             re.MULTILINE)
+        self.assertEqual(len(set(imports)), 2)
+        game = self.root / 'recompiled'
+        game.mkdir()
+        (game / 'gameinfo.txt').write_text('GameInfo { FileSystem { SteamAppId 4000 } }')
+        self.run_tool(COMPILER, '-nodefaultargs', '-game', game, script)
+        rebuilt = (game / 'models' / 'shared.mdl').read_bytes()
+        for offset in (260, 268, 276):  # descriptors, controllers, rules
+            self.assertEqual(struct.unpack_from('<i', rebuilt, offset),
+                             struct.unpack_from('<i', source.read_bytes(), offset))
 
     def test_long_export_paths_preserve_complete_output_on_failure(self):
         source = self.fixture()

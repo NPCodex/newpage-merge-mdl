@@ -777,6 +777,19 @@ class Compatibility(ExtendedCases,PhysicsMassCases,PhysicsExtraCases,ClothCases,
         self.assertGreater(len(set(keys[0][4])), 1)
         self.assertAlmostEqual(max(keys[1][3]), 2 * max(keys[0][3]), places=3)
 
+    def test_vta_split_masks_mono_deltas_and_orients_stereo_balance(self):
+        negative_x = self.vta_keys('flex "shared" frame 1 split 1')
+        positive_x = self.vta_keys('flex "shared" frame 1 split -1')
+        self.assertEqual([key[1] for key in negative_x + positive_x], [0, 0])
+        self.assertEqual(negative_x[0][3], [0.125])
+        self.assertEqual(len(positive_x[0][3]), 2)
+        self.assertAlmostEqual(max(positive_x[0][3]), 0.4, places=3)
+
+        stereo = self.vta_keys('flexpair "shared" 1 frame 1', stereo=True)
+        inverse = self.vta_keys('flexpair "shared" -1 frame 1', stereo=True)
+        self.assertEqual(dict(zip(stereo[0][3], stereo[0][4]))[max(stereo[0][3])], 0)
+        self.assertEqual(dict(zip(inverse[0][3], inverse[0][4]))[max(inverse[0][3])], 255)
+
     def test_repeated_vta_positions_keep_ce_declaration_order(self):
         keys = self.vta_keys('flex "shared" frame 2 position 1\n'
                              'flex "shared" frame 1 position 0.5')
@@ -859,6 +872,18 @@ class Compatibility(ExtendedCases,PhysicsMassCases,PhysicsExtraCases,ClothCases,
         self.assertEqual(struct.unpack_from("<i", self.mdl("anims"), 180)[0], 1)
         self.run_qc(qc.replace('fps 12', 'fps 12 nocull'), "-cullanims")
         self.assertEqual(struct.unpack_from("<i", self.mdl("anims"), 180)[0], 2)
+
+    def test_animation_culling_preserves_distinct_derivative_scales(self):
+        clip = ('version 1\nnodes\n0 "root" -1\nend\nskeleton\n'
+                'time 0\n0 0 0 0 0 0 0\ntime 1\n0 2 0 0 0 0 0\nend\n')
+        self.write('clip.smd', clip)
+        self.run_qc('$modelname derivative\n'
+                    '$animation base clip.smd derivative 1\n'
+                    '$animation same clip.smd derivative 1\n'
+                    '$animation doubled clip.smd derivative 2\n'
+                    '$sequence walk base\n$sequence jog same\n$sequence run doubled\n',
+                    '-cullanims')
+        self.assertEqual(struct.unpack_from('<i', self.mdl('derivative'), 180)[0], 2)
 
     def test_macro_defaults_and_variable_fallback(self):
         self.run_qc('$definevariable dir macro\n$definemacro emit name=default\n'

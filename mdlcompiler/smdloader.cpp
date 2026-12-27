@@ -994,7 +994,7 @@ bool BindVta(const std::string& path, const Source& mesh, float scale, VtaBind& 
 
 // One frame -> one delta state + its flexkey. Returns the delta count.
 int ImportFrame(const VtaBind& bind, const VtaFrame& frame, const std::string& name,
-                float position, float decay, Source& out) {
+                float position, float decay, float split, Source& out) {
     SrcMorphAnim morph;
     morph.name = name;
     for (const auto& e : frame.verts) {
@@ -1013,10 +1013,18 @@ int ImportFrame(const VtaBind& bind, const VtaFrame& frame, const std::string& n
             nd.x * nd.x + nd.y * nd.y + nd.z * nd.z <= 0.001f)
             continue;
         for (int m : it->second) {
+            float fade = 1.0f;
+            if (split != 0.0f) {
+                const float t = std::clamp(0.5f - 0.5f * (out.vertex[m].position.x / split),
+                                           0.0f, 1.0f);
+                fade = t * t * (3.0f - 2.0f * t);
+                if (fade == 0.0f)
+                    continue;
+            }
             SrcVertAnim va;
             va.vertex = m;
-            va.pos = d;
-            va.normal = nd;
+            va.pos = {d.x * fade, d.y * fade, d.z * fade};
+            va.normal = {nd.x * fade, nd.y * fade, nd.z * fade};
             va.side = 1.0f; // no painted balance; $morphsplitstereo supplies it
             morph.vanims.push_back(va);
         }
@@ -1059,7 +1067,7 @@ bool LoadSyntheticVtaMorphs(const std::vector<SyntheticVtaFrame>& input, Source&
     for(const auto& opt:opts){
         const VtaFrame* frame=bind.Frame(opt.frame);
         if(opt.frame==0||!frame){if(err)*err="fakevta flex selects unavailable/non-delta frame";return false;}
-        ImportFrame(bind,*frame,opt.name,opt.position,opt.decay,out);
+        ImportFrame(bind, *frame, opt.name, opt.position, opt.decay, opt.split, out);
         out.flexkeys.back().inverted=opt.inverted;out.flexkeys.back().defaultPose=opt.defaultPose;
         for(auto& delta:out.morphs.back().vanims){delta.pos.x*=opt.strength;delta.pos.y*=opt.strength;delta.pos.z*=opt.strength;delta.normal.x*=opt.strength;delta.normal.y*=opt.strength;delta.normal.z*=opt.strength;}
         if(!opt.registerFlex)out.flexkeys.pop_back();
@@ -1093,7 +1101,7 @@ bool LoadVtaMorphs(const std::string& path, Source& out, float scale,
                          opt.name.c_str(), opt.frame, path.c_str());
             continue;
         }
-        const int deltas = ImportFrame(bind, *frame, opt.name, opt.position, opt.decay, out);
+        const int deltas = ImportFrame(bind, *frame, opt.name, opt.position, opt.decay, opt.split, out);
         out.flexkeys.back().inverted = opt.inverted;
         out.flexkeys.back().defaultPose = opt.defaultPose;
         for (auto& va : out.morphs.back().vanims) {
@@ -1160,7 +1168,7 @@ bool LoadVcaMorphs(const std::string& path, Source& out, float scale, const std:
     for (size_t i = 0; i < anim.size(); ++i) {
         // decay 0 = flat per-vertex speed: a baked frame plays whole, it is not
         // a shape blended in by magnitude
-        deltas += ImportFrame(bind, *anim[i], "f" + std::to_string(i), 1.0f, 0.0f, out);
+        deltas += ImportFrame(bind, *anim[i], "f" + std::to_string(i), 1.0f, 0.0f, 0.0f, out);
     }
 
     // the NWAY rig: one raw control per frame, each driving its own flexkey, all

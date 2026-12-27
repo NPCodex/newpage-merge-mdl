@@ -18,6 +18,7 @@
 
 #include "facemarkup.h"
 
+#include <algorithm>
 #include <cctype>
 #include <cmath>
 #include <cstdio>
@@ -987,9 +988,8 @@ void ApplyDataModelFlex(cm::CompileInput& in, const source::FlexRig& rig) {
 
 // $morphsplitstereo splitfactor: synthesize the balance a mesh does not carry.
 // reference ComputeSideAndScale for a paired flexkey - the
-// side comes from the BASE vertex X, smoothstepped across the 2*factor band at
-// the midline; a negative factor mirrors it. Unified into one clamped t because
-// the reference's two branches are the same formula with flipped bounds.
+// side comes from the base vertex X, smoothstepped across the midline.
+// Positive factors map +X to <name>L; negative factors mirror the result.
 // OVERWRITES a painted DMX balance for this delta - explicit command wins, the
 // caller warns once when the mesh had real balance to lose.
 void GenerateBalance(source::Source& src, const std::string& name, float factor) {
@@ -999,9 +999,9 @@ void GenerateBalance(source::Source& src, const std::string& name, float factor)
         for (source::SrcVertAnim& va : morph.vanims) {
             if (va.vertex < 0 || va.vertex >= static_cast<int>(src.vertex.size()))
                 continue;
-            float t = (factor - src.vertex[va.vertex].position.x) / (2.0f * factor);
-            t = t < 0.0f ? 0.0f : (t > 1.0f ? 1.0f : t);
-            va.side = 1.0f - (3.0f * t * t - 2.0f * t * t * t);
+            const float t = std::clamp(0.5f - 0.5f * (src.vertex[va.vertex].position.x / factor),
+                                       0.0f, 1.0f);
+            va.side = t * t * (3.0f - 2.0f * t);
         }
     }
     src.hasBalanceData = true;

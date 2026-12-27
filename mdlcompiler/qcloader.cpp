@@ -2385,8 +2385,7 @@ bool CmdModel(Ctx& c, const Token& cmd) {
             continue;
         }
 
-        // flex/flexpair/defaultflex <name> [<split>] frame <N> [position f] [decay f]
-        // Each names one VTA frame; a split routes to the stereo-split machinery.
+        // A flexpair produces two descriptors. A split on a mono flex masks its deltas.
         if (o == "flex" || o == "flexpair" || o == "defaultflex") {
             if(flexfile.empty() && !IsSmdPath(file) && o!="defaultflex") {
                 std::string name; if(!c.Want("a morph name",t,name)) return false;
@@ -2407,7 +2406,6 @@ bool CmdModel(Ctx& c, const Token& cmd) {
             fo.inverted=invertControllers || c.in.ce.inverseFlexes;
             fo.strength=c.in.ce.defaq ? 10.0f : 1.0f;
             float split = 0.0f;
-            bool hasSplit = false;
             if (o == "defaultflex") {
                 fo.name = "default";
             } else if (!c.Want("a flex name", t, fo.name)) {
@@ -2416,7 +2414,6 @@ bool CmdModel(Ctx& c, const Token& cmd) {
             if (o == "flexpair") {
                 if (!c.WantFloat("a pair split", t, split))
                     return false;
-                hasSplit = true;
             }
             bool sawFrame = false;
             while (sameLine(t.line)) {
@@ -2442,7 +2439,6 @@ bool CmdModel(Ctx& c, const Token& cmd) {
                     ++c.pos;
                     if (!c.WantFloat("a split", t, split))
                         return false;
-                    hasSplit = true;
                 } else {
                     break;
                 }
@@ -2450,9 +2446,11 @@ bool CmdModel(Ctx& c, const Token& cmd) {
             if (!sawFrame)
                 return c.Fail(t.line, where + ": " + o + " \"" + fo.name +
                                           "\" needs a frame <N> - a .vta names nothing");
+            if (!std::isfinite(split))
+                return c.Fail(t.line, where + ": flex split must be finite");
             if(c.in.ce.zeroDecay) fo.decay=0.0f;
             if(autoControllers && o!="defaultflex") {
-                if(hasSplit && split!=0) {
+                if (o == "flexpair" && split != 0.0f) {
                     c.manual.controllers.push_back({"right_"+fo.name,autoType,autoMin,autoMax});
                     c.manual.controllers.push_back({"left_"+fo.name,autoType,autoMin,autoMax});
                 } else c.manual.controllers.push_back({fo.name,autoType,autoMin,autoMax});
@@ -2461,7 +2459,9 @@ bool CmdModel(Ctx& c, const Token& cmd) {
             if(fo.defaultPose) { fo.strength=1.0f; fo.inverted=false; }
             if (fo.frame == 0)
                 continue; // frame 0 is the VTA basis (the rest pose), not a delta
-            if (hasSplit && split != 0.0f)
+            if (o != "flexpair")
+                fo.split = split;
+            else if (split != 0.0f)
                 c.manual.stereoSplits.push_back({fo.name, split});
             vtaByFile[flexfile].push_back(std::move(fo));
             continue;

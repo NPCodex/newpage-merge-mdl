@@ -1,7 +1,9 @@
 # 五编译器功能整合清单 / Five-compiler integration checklist
 
 目标：以 PulseModel 为源码基础，将 CE、NekoMDL、StudioMDL 2013、StudioMDL++
-可用的模型编译功能整合到 NewPageMergeMDL。当前源码为 v1.3.3。[发布状态](https://github.com/NPCodex/newpage-merge-mdl/releases)及范围以对应发布说明为准。
+可用的模型编译功能整合到 NewPageMergeMDL。当前源码为 v1.3.4。[发布状态](https://github.com/NPCodex/newpage-merge-mdl/releases)及范围以对应发布说明为准。
+
+v1.3.4 移植 PulseModel v1.19.1-r1 的数值 Flex 左右映射、单侧 VTA Flex、多网格表情反编译和动画去重修复。[兼容说明](COMPATIBILITY.md#pulsemodel-flex-and-animation)
 
 v1.3.3 移植 PulseModel v1.17.5-r1 的首顶点切线、DMX hitbox 集合合并、`frames` 语法和 AG2 微小位移修正。GMod 原版 Faceposer 可驱动 96 个表情控制器，MDL 可包含更多控制器。[兼容说明](COMPATIBILITY.md#gmod-flex-controllers)
 
