@@ -16,7 +16,7 @@ class PhysicsExtraCases:
                        for f in (min, max))
         self.assertEqual(bounds, ((-12, 6, 12), (-9, 16, 16)))
 
-    def test_collisionjoints_drops_thin_body_and_maps_bone_to_parent(self):
+    def test_collisionjoints_preserves_valid_thin_body_unless_remove2d(self):
         self.extra_boxes('rig.smd', [(0, 0, 0, 10, 10, 10), (20, 0, 0, 28, 8, .25)])
         rig = (self.root / 'rig.smd').read_text().replace(
             '0 "root" -1\n', '0 "root" -1\n1 "thin" 0\n').replace(
@@ -28,8 +28,18 @@ class PhysicsExtraCases:
                 fields[0] = '1'
                 lines[i] = ' '.join(fields)
         self.write('rig.smd', '\n'.join(lines) + '\n')
-        self.scene_qc('$modelname rig\n$origin 0 0 0 -90\n$body m rig.smd\n'
-                      '$collisionjoints rig.smd { $mass 2 $rootbone root }\n')
+        qc = '$modelname rig\n$origin 0 0 0 -90\n$body m rig.smd\n'
+        collision = '$collisionjoints rig.smd { $mass 2 $rootbone root'
+        self.scene_qc(qc + collision + ' }\n')
+        _, thin_hulls, _ = self.extra_phy_hulls('rig', solid=1, expected_solids=2)
+        self.assertEqual(len(thin_hulls), 1)
+        self.assertAlmostEqual(max(p[2] for p in thin_hulls[0]), .25, places=3)
+        data = self.mdl('rig')
+        count, bones = struct.unpack_from('<2i', data, 156)
+        self.assertEqual(count, 2)
+        self.assertEqual(struct.unpack_from('<i', data, bones + 216 + 172)[0], 1)
+
+        self.scene_qc(qc + collision + ' $remove2d }\n')
         _, hulls, _ = self.extra_phy_hulls('rig')
         self.assertEqual(len(hulls), 1)
         self.assertLess(max(p[0] for p in hulls[0]), 11)

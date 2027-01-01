@@ -4691,8 +4691,7 @@ void BuildSingleGroupForFaces(const src::Source* ps, const std::vector<SrcTri>& 
 bool BuildConvexesForGroups(const std::vector<std::vector<int>>& groups,
                             const std::vector<phys::Vec3>& verts, const char* shapeName,
                             bool remove2d, unsigned int gameData,
-                            std::vector<phys::Convex*>& out, std::string* err,
-                            bool skipThinJoints = false) {
+                            std::vector<phys::Convex*>& out, std::string* err) {
     for (const std::vector<int>& group : groups) {
         if (group.size() < 3)
             continue;
@@ -4710,8 +4709,6 @@ bool BuildConvexesForGroups(const std::vector<std::vector<int>>& groups,
             std::printf("WARNING: physics shape \"%s\" has 2-dimensional geometry "
                         "(less than %.3f inches thick)\n",
                         shapeName, kPlanarEpsilon);
-            if (skipThinJoints)
-                continue;
         }
 
         std::string hullErr;
@@ -5570,18 +5567,17 @@ bool BuildRagdollCollision(Ctx& ctx, const std::vector<GeneratedShape>& generate
             std::vector<phys::Convex*> convexes;
             // gameData is the 1-based global bone, which is how vphysics maps a
             // hull back to the bone it drives (0 is reserved for a single body).
-            const bool legacyJoint = in.physBuildMode == PhysicsBuildMode::Ragdoll;
             if (!(in.physDecomposeConcave
                   ? DecomposeBoneFaces(boneVerts,faceList,shape,static_cast<unsigned int>(globalBone)+1,convexes,err)
                   : BuildConvexesForGroups(groups, boneVerts, shape.name.c_str(),shape.remove2d,
-                                        static_cast<unsigned int>(globalBone) + 1,convexes, err,
-                                        legacyJoint))) {
+                                        static_cast<unsigned int>(globalBone) + 1,convexes, err))) {
                 for (phys::Convex* c : convexes)
                     phys::ConvexFree(c);
                 freeBodies();
                 return false;
             }
-            if (legacyJoint && static_cast<int>(convexes.size()) > shape.maxConvex) {
+            if (in.physBuildMode == PhysicsBuildMode::Ragdoll &&
+                static_cast<int>(convexes.size()) > shape.maxConvex) {
                 std::printf("WARNING: costly collision body \"%s\" (%zu convex pieces, "
                             "%d allowed); building one hull\n",
                             m.bones[globalBone].name.c_str(), convexes.size(), shape.maxConvex);
@@ -5592,7 +5588,7 @@ bool BuildRagdollCollision(Ctx& ctx, const std::vector<GeneratedShape>& generate
                 BuildSingleGroupForFaces(ps, faceList, groups);
                 if (!BuildConvexesForGroups(groups, boneVerts, shape.name.c_str(), shape.remove2d,
                                             static_cast<unsigned int>(globalBone) + 1,
-                                            convexes, err, legacyJoint)) {
+                                            convexes, err)) {
                     freeBodies();
                     return false;
                 }

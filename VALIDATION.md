@@ -1,5 +1,13 @@
 # 当前验证入口
 
+<a id="v136-rigged-prop"></a>
+
+## v1.3.6 有骨骼道具
+
+用同一份 Bow QC 和 DMX 对照 v1.3.4、v1.3.5 和 v1.3.6。GMod Sandbox 根据 `util.IsValidProp` 和 `util.IsValidRagdoll` 选择生成类型。v1.3.5 在剔除弓弦刚体后把 Bow 判为 `prop_physics`，由实体变换驱动仍在骨骼局部空间的碰撞。v1.3.6 恢复两个刚体及 `prop_ragdoll` 路径。本地 GMod 测试按 Sandbox 的生成判定创建道具，施加角速度后落到 `gm_flatgrass` 地面。Bow 的 MDL、PHY、VVD、DX80 VTX 和 DX90 VTX 与 v1.3.4 逐字节一致。Arrow、Bow2 和 Quiver 的五份文件分别与 v1.3.5 逐字节一致。
+
+合成回归包含有效薄刚体及显式 `$remove2d` 两种输入，检查 PHY 刚体数量和 MDL 骨骼的物理索引。Medusa 表情版在隔离目录通过输出验证，含 81 骨、46,510 顶点和 18 个物理体。
+
 <a id="v135-prop-collision"></a>
 
 ## v1.3.5 道具碰撞

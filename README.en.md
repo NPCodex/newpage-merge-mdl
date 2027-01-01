@@ -40,9 +40,10 @@ offline SubD and DMX rig baking have specific authoring requirements. Run
 - Stock Garry’s Mod Faceposer and `Entity:SetFlexWeight` can drive flex controller
   indices `0–95`. The MDL can contain additional controllers.
   See [GMod flex controllers](COMPATIBILITY.md#gmod-flex-controllers).
-- Prop collision uses the first frame of the first animation. If a prop from an
-  older build has misaligned collision, recompile its original QC and replace
-  the model and its companion files together. See [prop collision](COMPATIBILITY.md#legacy-prop-collision).
+- `$collisionmodel` places hulls using the first animation frame.
+  `$collisionjoints` builds bone-local bodies. If an older build has misaligned
+  collision, recompile the original QC and replace the model and companion
+  files together. See [prop collision](COMPATIBILITY.md#legacy-prop-collision).
 - Before recompiling an older QC with numeric flex splits, review any workarounds
   for swapped left and right sides. See [flex compatibility](COMPATIBILITY.md#pulsemodel-flex-and-animation).
 - **Always pass `-game` with the target game's directory containing its correct
